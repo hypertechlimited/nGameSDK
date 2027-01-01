@@ -1,0 +1,6 @@
+{
+  "name": "AlpenPlow",
+  "description": "A cozy 3D isometric snow-plowing game showcasing a modular procedural generation pipeline with Perlin terrain, spline roads, Poisson scatter, custom shaders, chunk streaming, drift combos, and shop upgrades.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
