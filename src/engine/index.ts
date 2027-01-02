@@ -154,6 +154,7 @@ export { ReplayBuffer } from './replayBuffer';
 export type { ReplayDiffResult, ReplayFrameEntry } from './replayBuffer';
 export {
   buildShareableUrl,
+  buildPlayableShareUrl,
   decodeProjectFromHash,
   decodeProjectFromHashAsync,
   encodeProjectToHash,

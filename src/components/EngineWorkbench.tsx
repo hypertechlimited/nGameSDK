@@ -7,6 +7,7 @@ import {
   applyAiScenePlan,
   autosaveProject,
   buildShareableUrl,
+  buildPlayableShareUrl,
   buildStandaloneGameHtml,
   decodeProjectFromHashAsync,
   deleteProjectSlot,
@@ -43,6 +44,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { CommandPalette, type PaletteAction } from './workbench/CommandPalette';
 import { HierarchySidebar } from './workbench/HierarchySidebar';
 import { InspectorSidebar } from './workbench/InspectorSidebar';
+import { GamePlayerShell } from './workbench/GamePlayerShell';
 import { LayoutBuilderModal } from './workbench/LayoutBuilderModal';
 import {
   LAYOUT_PRESETS,
@@ -177,6 +179,10 @@ function buildSnapshot(
     swarmChecksum: sSnap?.checksum ?? '00000000',
     rules: engine.rules.list(),
     goalConfig: { ...engine.goalConfig },
+    hudConfig: { ...engine.hudConfig },
+    cameraRig: { ...engine.cameraRig },
+    levels: engine.levels.map((l) => ({ id: l.id, name: l.name })),
+    activeLevelIndex: engine.activeLevelIndex,
     score: engine.score,
     goalStatus: engine.goalStatus,
     goalElapsedSec: engine.goalElapsedSec,
@@ -244,6 +250,7 @@ export const EngineWorkbench: React.FC = () => {
   const [layout, setLayout] = useState<WorkspaceLayoutConfig>(() => loadWorkspaceLayout());
   const [layoutModalOpen, setLayoutModalOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [playerOpen, setPlayerOpen] = useState(false);
   const workspaceRowRef = useRef<HTMLDivElement | null>(null);
   const viewportFrameRef = useRef<HTMLDivElement | null>(null);
 
@@ -855,6 +862,27 @@ export const EngineWorkbench: React.FC = () => {
     }
   };
 
+  const handleCopyPlayLink = async () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.lightingPreset = lightingPreset;
+    const snapshot = eng.exportProject();
+    const res = await buildPlayableShareUrl(snapshot);
+    if (!res.ok) {
+      pushLog('error', res.error);
+      setJsonNotice(res.error);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(res.url);
+      pushLog('ok', `Copied play-mode share link (?play=1, ${Math.round((res.bytes / 1024) * 10) / 10} KB).`);
+      setJsonNotice('Copied play link!');
+    } catch {
+      pushLog('error', 'Clipboard unavailable — use Share to copy a link instead.');
+      setJsonNotice('Clipboard unavailable');
+    }
+  };
+
   const handleApplyAiPlan = (plan: AiScenePlan, mode: 'replace' | 'append') => {
     const eng = engineRef.current;
     if (!eng) return;
@@ -1356,6 +1384,8 @@ export const EngineWorkbench: React.FC = () => {
         onOpenLayoutModal={() => setLayoutModalOpen(true)}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onShareUrl={() => void handleShareUrl()}
+        onCopyPlayLink={() => void handleCopyPlayLink()}
+        onOpenPlayerPreview={() => setPlayerOpen(true)}
         onExportHtml={handleExportHtml}
         onOpenProjects={() => {
           setProjectSlots(listProjectSlots());
@@ -1889,6 +1919,18 @@ export const EngineWorkbench: React.FC = () => {
         actions={paletteActions}
         onClose={() => setCommandPaletteOpen(false)}
       />
+
+      {playerOpen && engineRef.current && (
+        <div className="fixed inset-0 z-50 bg-black">
+          <GamePlayerShell
+            engine={engineRef.current}
+            projectName={activeProjectName}
+            initialBackend={backend === '2d' ? '2d' : '3d'}
+            initialLighting={lightingPreset}
+            onExitToStudio={() => setPlayerOpen(false)}
+          />
+        </div>
+      )}
     </div>
   );
 };
